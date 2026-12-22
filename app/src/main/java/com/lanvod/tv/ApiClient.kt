@@ -326,7 +326,7 @@ class ApiClient(
 
     fun stopPlay(playId: String) {
         try {
-            execute("DELETE", buildUrl("/api/play/${enc(playId)}"))
+            execute("POST", buildUrl("/api/play/${enc(playId)}/stop"), JSONObject())
         } catch (_: ApiException) {
             // La sesión pudo haberse cerrado ya; no es un error para el cliente.
         }
