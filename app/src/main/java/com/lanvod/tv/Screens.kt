@@ -705,7 +705,7 @@ private fun RowSection(
         LazyRow(
             contentPadding = PaddingValues(horizontal = 28.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
                 PosterCard(
@@ -764,15 +764,17 @@ private fun PosterCard(
             PosterImage(item.posterUrl, api, item.title, Modifier.width(130.dp).height(195.dp))
         }
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = item.title,
-            color = if (focused) AppAmber else AppText,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            lineHeight = 15.sp,
-        )
+        Box(Modifier.height(34.dp)) {
+            Text(
+                text = item.title,
+                color = if (focused) AppAmber else AppText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 15.sp,
+            )
+        }
     }
 }
 
