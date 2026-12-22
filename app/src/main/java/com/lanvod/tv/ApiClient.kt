@@ -122,10 +122,11 @@ class ApiClient(
         )
     }
 
-    fun getCatalog(query: String, type: String?, page: Int): CatalogPage {
+    fun getCatalog(query: String, type: String?, page: Int, collection: String? = null): CatalogPage {
         val params = mutableListOf<Pair<String, String>>()
         if (query.isNotBlank()) params.add("q" to query.trim())
         if (type == "movie" || type == "series") params.add("type" to type)
+        if (!collection.isNullOrBlank()) params.add("collection" to collection)
         params.add("page" to page.toString())
         val json = getJson("/api/catalog", params)
         return CatalogPage(
@@ -151,6 +152,7 @@ class ApiClient(
                     title = item.optString("title"),
                     year = item.nullableInt("year"),
                     posterUrl = item.nullableString("posterUrl"),
+                    backdropUrl = item.nullableString("backdropUrl"),
                     overview = item.optString("overview"),
                     runtime = item.optInt("runtime", 0),
                     voteAverage = item.optDouble("voteAverage", 0.0),

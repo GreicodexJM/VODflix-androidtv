@@ -8,9 +8,23 @@ data class CatalogItem(
     val title: String,
     val year: Int?,
     val posterUrl: String?,
+    val backdropUrl: String?,
     val overview: String,
     val runtime: Int,
     val voteAverage: Double,
+)
+
+data class CollectionDef(val key: String, val name: String)
+
+val APP_COLLECTIONS = listOf(
+    CollectionDef("netflix", "Netflix"),
+    CollectionDef("disney", "Disney+"),
+    CollectionDef("max", "HBO Max"),
+    CollectionDef("prime", "Prime Video"),
+    CollectionDef("paramount", "Paramount+"),
+    CollectionDef("appletv", "Apple TV+"),
+    CollectionDef("kids", "Niños"),
+    CollectionDef("adult", "Adultos (+18)"),
 )
 
 data class CatalogPage(

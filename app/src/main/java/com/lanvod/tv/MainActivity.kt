@@ -6,19 +6,34 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface AppScreen {
     data object Browse : AppScreen
     data class Detail(val titleId: String) : AppScreen
+    data class Episode(val detail: TitleDetail, val episode: EpisodeItem) : AppScreen
     data class Releases(val detail: TitleDetail, val episode: EpisodeItem?) : AppScreen
     data class Playback(val play: PlayResponse, val detail: TitleDetail, val episode: EpisodeItem?) : AppScreen
     data object Settings : AppScreen
@@ -43,11 +58,40 @@ fun LanVodApp() {
     val api = remember(settings.serverUrl, settings.username, settings.password) {
         ApiClient(settings.serverUrl, settings.username, settings.password)
     }
+    val browseState = remember { BrowseUiState() }
     val stack = remember { mutableStateListOf<AppScreen>(AppScreen.Browse) }
     val current = stack.lastOrNull() ?: AppScreen.Browse
+    val scope = rememberCoroutineScope()
+    var playing by remember { mutableStateOf(false) }
+    var playError by remember { mutableStateOf<String?>(null) }
+    val connectionError = stringResource(R.string.connection_error)
+
+    LaunchedEffect(api.baseUrl, settings.username) {
+        browseState.reset()
+    }
 
     fun pop() {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    fun launchPlay(detail: TitleDetail, episode: EpisodeItem?, releaseId: String?) {
+        if (playing) return
+        playing = true
+        playError = null
+        scope.launch {
+            try {
+                val preferred = SettingsStore.preferredAudioList(settings.preferredAudio)
+                val play = withContext(Dispatchers.IO) {
+                    api.play(detail.id, releaseId, episode?.id, preferred, "android")
+                }
+                if (stack.lastOrNull() is AppScreen.Releases) stack.removeAt(stack.lastIndex)
+                stack.add(AppScreen.Playback(play, detail, episode))
+            } catch (t: Throwable) {
+                playError = errorText(t, connectionError)
+            } finally {
+                playing = false
+            }
+        }
     }
 
     BackHandler(enabled = stack.size > 1 && current !is AppScreen.Playback) {
@@ -58,7 +102,7 @@ fun LanVodApp() {
         when (current) {
             AppScreen.Browse -> BrowseScreen(
                 api = api,
-                settings = settings,
+                state = browseState,
                 onOpenTitle = { item -> stack.add(AppScreen.Detail(item.id)) },
                 onSettings = { stack.add(AppScreen.Settings) },
             )
@@ -66,8 +110,23 @@ fun LanVodApp() {
             is AppScreen.Detail -> DetailScreen(
                 api = api,
                 titleId = current.titleId,
+                playing = playing,
+                playError = playError,
                 onBack = { pop() },
-                onChoose = { detail, episode -> stack.add(AppScreen.Releases(detail, episode)) },
+                onPlay = { detail, episode -> launchPlay(detail, episode, null) },
+                onSources = { detail, episode -> stack.add(AppScreen.Releases(detail, episode)) },
+                onEpisode = { detail, episode -> stack.add(AppScreen.Episode(detail, episode)) },
+            )
+
+            is AppScreen.Episode -> EpisodeScreen(
+                api = api,
+                detail = current.detail,
+                episode = current.episode,
+                playing = playing,
+                playError = playError,
+                onBack = { pop() },
+                onPlay = { detail, episode -> launchPlay(detail, episode, null) },
+                onSources = { detail, episode -> stack.add(AppScreen.Releases(detail, episode)) },
             )
 
             is AppScreen.Releases -> ReleasesScreen(
@@ -75,8 +134,10 @@ fun LanVodApp() {
                 detail = current.detail,
                 episode = current.episode,
                 settings = settings,
+                playing = playing,
+                playError = playError,
                 onBack = { pop() },
-                onPlay = { play -> stack.add(AppScreen.Playback(play, current.detail, current.episode)) },
+                onPlayRelease = { releaseId -> launchPlay(current.detail, current.episode, releaseId) },
             )
 
             is AppScreen.Playback -> PlaybackScreen(
@@ -87,7 +148,6 @@ fun LanVodApp() {
                 onBack = {
                     if (stack.lastOrNull() is AppScreen.Playback) {
                         stack.removeAt(stack.lastIndex)
-                        if (stack.lastOrNull() is AppScreen.Releases) stack.removeAt(stack.lastIndex)
                     }
                 },
             )
@@ -97,9 +157,23 @@ fun LanVodApp() {
                 onBack = { pop() },
                 onSave = { url, audio, username, password ->
                     settings = store.save(url, audio, username, password)
+                    browseState.reset()
                     pop()
                 },
             )
+        }
+
+        if (playing) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color(0xCC0B1018)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    LoadingRing()
+                    Spacer(Modifier.height(16.dp))
+                    Text(stringResource(R.string.loading_play), color = AppText, fontSize = 18.sp)
+                }
+            }
         }
     }
 }
