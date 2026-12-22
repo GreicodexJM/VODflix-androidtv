@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -893,8 +894,15 @@ fun DetailScreen(
             else -> {
                 val d = detail!!
                 val isSeries = d.type == "series"
-                val episodes = remember(d) { d.seasons.flatMap { it.episodes } }
-                LazyColumn(Modifier.fillMaxSize()) {
+                val seasons = remember(d) { d.seasons }
+                var seasonIndex by remember(d.id) { mutableStateOf(0) }
+                if (seasonIndex !in seasons.indices) seasonIndex = 0
+                val currentSeason = seasons.getOrNull(seasonIndex)
+                val episodes = currentSeason?.episodes ?: emptyList()
+                val listState = rememberLazyListState()
+                val scope = rememberCoroutineScope()
+                val episodesHeaderIndex = 2 + (if (!playError.isNullOrBlank()) 1 else 0) + (if (seasons.isNotEmpty()) 1 else 0)
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     item { BackdropHeader(
                         api = api,
                         imagePath = d.backdropUrl ?: d.posterUrl,
@@ -939,9 +947,52 @@ fun DetailScreen(
                         }
                     }
                     if (isSeries) {
+                        if (seasons.isNotEmpty()) {
+                            stickyHeader(key = "season-tabs") {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .background(AppBg)
+                                        .padding(top = 8.dp, bottom = 8.dp),
+                                ) {
+                                    Text(
+                                        text = "Temporadas",
+                                        color = AppAmber,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(start = 28.dp, bottom = 6.dp),
+                                    )
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 28.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        itemsIndexed(seasons, key = { _, season -> season.seasonNumber }) { idx, season ->
+                                            FocusPill(
+                                                text = season.name.ifBlank { "Temporada ${season.seasonNumber}" },
+                                                onClick = {
+                                                    seasonIndex = idx
+                                                    scope.launch {
+                                                        delay(60)
+                                                        runCatching { listState.animateScrollToItem(episodesHeaderIndex) }
+                                                        delay(120)
+                                                        runCatching { firstFocus.requestFocus() }
+                                                    }
+                                                },
+                                                primary = idx == seasonIndex,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         item {
                             Text(
-                                text = "Episodios",
+                                text = if (currentSeason != null) {
+                                    "Episodios · ${currentSeason.name.ifBlank { "Temporada ${currentSeason.seasonNumber}" }} · ${episodes.size}"
+                                } else {
+                                    "Episodios"
+                                },
                                 color = AppAmber,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
