@@ -12,6 +12,17 @@ data class CatalogItem(
     val overview: String,
     val runtime: Int,
     val voteAverage: Double,
+    val episode: EpisodeItem? = null,
+    val progressPercent: Int = 0,
+    val continueStatus: String? = null,
+)
+
+data class ProfileSummary(
+    val id: Int,
+    val username: String,
+    val role: String,
+    val maxRating: String,
+    val hasPin: Boolean,
 )
 
 data class CollectionDef(val key: String, val name: String)
@@ -116,6 +127,7 @@ data class ReleasesResponse(
 
 data class PlayRelease(
     val id: String,
+    val provider: String,
     val quality: String,
     val sizeBytes: Long,
     val seeders: Int,

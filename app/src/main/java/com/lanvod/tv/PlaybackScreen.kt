@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ fun PlaybackScreen(
     detail: TitleDetail,
     episode: EpisodeItem?,
     onBack: () -> Unit,
+    onEnded: () -> Unit,
 ) {
     val context = LocalContext.current
     val featurePlayer = remember { ExoPlayer.Builder(context).build() }
@@ -85,6 +87,35 @@ fun PlaybackScreen(
     var featureStarted by remember(play.playId) { mutableStateOf(false) }
     var featurePlayerView by remember { mutableStateOf<PlayerView?>(null) }
     val exiting = remember { booleanArrayOf(false) }
+    val ended = remember { booleanArrayOf(false) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(featurePlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState != Player.STATE_ENDED || ended[0] || phase != "playing") return
+                ended[0] = true
+                exiting[0] = true
+                val duration = featurePlayer.duration
+                val position = if (duration > 1) duration else featurePlayer.currentPosition
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            if (duration > 1) api.saveResume(play.titleId, play.episodeId, duration / 1000.0, duration / 1000.0)
+                        }
+                        runCatching { api.stopPlay(play.playId) }
+                    }
+                    onEnded()
+                }
+            }
+        }
+        featurePlayer.addListener(listener)
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            featurePlayer.removeListener(listener)
+        }
+    }
 
     BackHandler { exitPlayback(api, play, featurePlayer, featureStarted, exiting, onBack) }
 

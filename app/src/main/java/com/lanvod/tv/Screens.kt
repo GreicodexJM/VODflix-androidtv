@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -277,6 +278,7 @@ private fun TextInputDialog(
     secret: Boolean,
     onDismiss: () -> Unit,
     onAccept: (String) -> Unit,
+    error: String? = null,
 ) {
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
@@ -324,6 +326,10 @@ private fun TextInputDialog(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
+            if (!error.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Text(error, color = AppDanger, fontSize = 13.sp)
+            }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.align(Alignment.End)) {
                 FocusPill("Cancelar", onClick = {
@@ -335,6 +341,173 @@ private fun TextInputDialog(
                     onAccept(text)
                 }, primary = true)
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Selección de perfil (TV)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun ProfileAvatarCard(
+    profile: ProfileSummary,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Column(
+        modifier = modifier
+            .width(176.dp)
+            .graphicsLayer {
+                val scale = if (focused) 1.07f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(140.dp)
+                .border(
+                    width = if (focused) 4.dp else 2.dp,
+                    color = if (focused) AppAmber else Color(0x33FFFFFF),
+                    shape = RoundedCornerShape(16.dp),
+                )
+                .background(if (focused) Color(0xFF26384F) else AppPanel, RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = profile.username.take(1).uppercase(Locale.getDefault()),
+                color = if (focused) AppAmber else AppText,
+                fontSize = 54.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = profile.username,
+            color = if (focused) AppAmber else AppText,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = if (profile.role == "admin") "Administrador" else when (profile.maxRating) {
+                "kids" -> "Niños"
+                "pg13" -> "PG-13"
+                "r" -> "R"
+                else -> "Adultos"
+            },
+            color = AppMuted,
+            fontSize = 12.sp,
+        )
+    }
+}
+
+@Composable
+fun ProfilePickerScreen(
+    api: ApiClient,
+    onSelected: (ProfileSummary, String) -> Unit,
+) {
+    var profiles by remember { mutableStateOf<List<ProfileSummary>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<Throwable?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
+    var pinProfile by remember { mutableStateOf<ProfileSummary?>(null) }
+    var pinError by remember { mutableStateOf<String?>(null) }
+    val firstFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    val connectionError = stringResource(R.string.connection_error)
+
+    LaunchedEffect(api.baseUrl, reloadKey) {
+        loading = true
+        error = null
+        try {
+            profiles = withContext(Dispatchers.IO) { api.getProfiles() }
+        } catch (t: Throwable) {
+            error = t
+        } finally {
+            loading = false
+        }
+    }
+
+    LaunchedEffect(profiles, loading) {
+        if (!loading && profiles.isNotEmpty()) {
+            delay(250)
+            runCatching { firstFocus.requestFocus() }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(AppBg)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(top = 80.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("VOD", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text("flix", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
+            Spacer(Modifier.height(8.dp))
+            Text("¿Quién está viendo?", color = AppText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(30.dp))
+            when {
+                loading -> LoadingRing()
+                error != null -> ErrorPane(errorText(error, connectionError), onRetry = { reloadKey += 1 })
+                profiles.isEmpty() -> Text("No hay perfiles disponibles.", color = AppMuted, fontSize = 18.sp)
+                else -> LazyRow(
+                    contentPadding = PaddingValues(horizontal = 120.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    itemsIndexed(profiles, key = { _, p -> p.id }) { index, profile ->
+                        ProfileAvatarCard(
+                            profile = profile,
+                            onClick = {
+                                if (profile.role == "admin") {
+                                    pinError = null
+                                    pinProfile = profile
+                                } else {
+                                    onSelected(profile, "")
+                                }
+                            },
+                            modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                        )
+                    }
+                }
+            }
+        }
+
+        val target = pinProfile
+        if (target != null) {
+            TextInputDialog(
+                title = "PIN de administrador (${target.username})",
+                initial = "",
+                secret = true,
+                error = pinError,
+                onDismiss = {
+                    pinProfile = null
+                    pinError = null
+                },
+                onAccept = { pin ->
+                    if (pin.isBlank()) {
+                        pinError = "Escribe el PIN de administrador."
+                    } else {
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { api.verifyPin(target.username, pin.trim()) }
+                                pinProfile = null
+                                pinError = null
+                                onSelected(target, pin.trim())
+                            } catch (t: Throwable) {
+                                pinError = errorText(t, "PIN incorrecto.")
+                            }
+                        }
+                    }
+                },
+            )
         }
     }
 }
@@ -352,6 +525,7 @@ data class CatalogRow(
     val page: Int = 1,
     val totalPages: Int = 1,
     val loadingMore: Boolean = false,
+    val continueRow: Boolean = false,
 )
 
 private data class RowSpec(
@@ -397,8 +571,11 @@ class BrowseUiState {
 fun BrowseScreen(
     api: ApiClient,
     state: BrowseUiState,
+    profileName: String,
     onOpenTitle: (CatalogItem) -> Unit,
+    onPlayContinue: (CatalogItem) -> Unit,
     onSettings: () -> Unit,
+    onProfiles: () -> Unit,
 ) {
     val firstCardFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
@@ -407,7 +584,7 @@ fun BrowseScreen(
 
     fun loadMore(rowIndex: Int) {
         val row = state.rows.getOrNull(rowIndex) ?: return
-        if (row.loadingMore || row.page >= row.totalPages) return
+        if (row.continueRow || row.loadingMore || row.page >= row.totalPages) return
         val nextPage = row.page + 1
         state.rows = state.rows.toMutableList().also { it[rowIndex] = row.copy(loadingMore = true) }
         scope.launch {
@@ -473,7 +650,7 @@ fun BrowseScreen(
                     async(Dispatchers.IO) { spec to api.getCatalog(spec.query, spec.type, 1, spec.collection) }
                 }.awaitAll()
             }
-            state.rows = loaded.filter { it.second.results.isNotEmpty() }.map { (spec, page) ->
+            val rows = loaded.filter { it.second.results.isNotEmpty() }.map { (spec, page) ->
                 CatalogRow(
                     title = spec.title,
                     items = page.results,
@@ -483,7 +660,16 @@ fun BrowseScreen(
                     page = page.page,
                     totalPages = page.totalPages,
                 )
+            }.toMutableList()
+            if (state.mode == "home") {
+                val continueItems = withContext(Dispatchers.IO) {
+                    runCatching { api.getContinue() }.getOrNull().orEmpty()
+                }
+                if (continueItems.isNotEmpty()) {
+                    rows.add(0, CatalogRow(title = "Continuar viendo", items = continueItems, continueRow = true))
+                }
             }
+            state.rows = rows
             state.hero = state.rows.firstOrNull()?.items?.firstOrNull()
             state.loadedKey = loadKey
             focusKey = ""
@@ -504,7 +690,7 @@ fun BrowseScreen(
     }
 
     Column(Modifier.fillMaxSize().background(AppBg)) {
-        TopBar(state = state, onSettings = onSettings)
+        TopBar(state = state, profileName = profileName, onSettings = onSettings, onProfiles = onProfiles)
         if (state.mode == "search") {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 4.dp),
@@ -553,7 +739,7 @@ fun BrowseScreen(
                         items = row.items,
                         loadingMore = row.loadingMore,
                         api = api,
-                        onOpenTitle = onOpenTitle,
+                        onOpenTitle = if (row.continueRow) onPlayContinue else onOpenTitle,
                         onFocused = { state.hero = it },
                         onNearEnd = { loadMore(rowIndex) },
                         firstCardModifier = if (rowIndex == 0) Modifier.focusRequester(firstCardFocus) else Modifier,
@@ -566,7 +752,7 @@ fun BrowseScreen(
 }
 
 @Composable
-private fun TopBar(state: BrowseUiState, onSettings: () -> Unit) {
+private fun TopBar(state: BrowseUiState, profileName: String, onSettings: () -> Unit, onProfiles: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -582,6 +768,7 @@ private fun TopBar(state: BrowseUiState, onSettings: () -> Unit) {
         NavTab("Películas", state.mode == "movies") { state.switchMode("movies") }
         NavTab("Series", state.mode == "series") { state.switchMode("series") }
         NavTab("Buscar", state.mode == "search") { state.switchMode("search") }
+        NavTab("Perfil: $profileName", false) { onProfiles() }
         NavTab("Ajustes", false) { onSettings() }
     }
 }

@@ -33,6 +33,8 @@ class ApiClient(
     rawBaseUrl: String,
     private val username: String = "",
     private val password: String = "",
+    private val profile: String = "",
+    private val profilePin: String = "",
 ) {
     val baseUrl: String = normalizeBaseUrl(rawBaseUrl)
 
@@ -90,6 +92,8 @@ class ApiClient(
             useCaches = false
             setRequestProperty("Accept", "application/json")
             basicAuthHeader()?.let { setRequestProperty("Authorization", it) }
+            if (profile.isNotEmpty()) setRequestProperty("X-Vodflix-Profile", profile)
+            if (profilePin.isNotEmpty()) setRequestProperty("X-Vodflix-Pin", profilePin)
         }
         try {
             if (body != null) {
@@ -156,10 +160,55 @@ class ApiClient(
                     overview = item.optString("overview"),
                     runtime = item.optInt("runtime", 0),
                     voteAverage = item.optDouble("voteAverage", 0.0),
+                    episode = item.optJSONObject("episode")?.let { ep ->
+                        EpisodeItem(
+                            id = ep.optString("id"),
+                            seasonNumber = ep.optInt("seasonNumber", 0),
+                            episodeNumber = ep.optInt("episodeNumber", 0),
+                            name = ep.optString("name"),
+                            overview = ep.optString("overview"),
+                            runtime = ep.optInt("runtime", 0),
+                            stillUrl = ep.nullableString("stillUrl"),
+                        )
+                    },
+                    progressPercent = item.optJSONObject("progress")?.optInt("percent", 0) ?: 0,
+                    continueStatus = item.nullableString("status"),
                 ),
             )
         }
         return items
+    }
+
+    fun getProfiles(): List<ProfileSummary> {
+        val json = JSONObject(execute("GET", buildUrl("/api/auth/profiles")))
+        val array = json.optJSONArray("profiles") ?: return emptyList()
+        val result = mutableListOf<ProfileSummary>()
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            result.add(
+                ProfileSummary(
+                    id = item.optInt("id", 0),
+                    username = item.optString("username"),
+                    role = item.optString("role", "member"),
+                    maxRating = item.optString("maxRating", "x"),
+                    hasPin = item.optBoolean("hasPin", false),
+                ),
+            )
+        }
+        return result
+    }
+
+    fun verifyPin(username: String, pin: String): Boolean {
+        val body = JSONObject()
+        body.put("username", username)
+        body.put("pin", pin)
+        execute("POST", buildUrl("/api/auth/verify-pin"), body)
+        return true
+    }
+
+    fun getContinue(): List<CatalogItem> {
+        val json = getJson("/api/continue")
+        return parseItems(json.optJSONArray("items"))
     }
 
     fun getTitle(id: String): TitleDetail {
@@ -278,6 +327,9 @@ class ApiClient(
         episodeId: String?,
         preferredAudio: List<String>,
         client: String = "android",
+        preferProvider: String? = null,
+        preferQuality: String? = null,
+        preferAudioLanguage: String? = null,
     ): PlayResponse {
         val body = JSONObject()
         body.put("titleId", titleId)
@@ -285,6 +337,9 @@ class ApiClient(
         if (!episodeId.isNullOrEmpty()) body.put("episodeId", episodeId)
         body.put("client", client)
         if (preferredAudio.isNotEmpty()) body.put("preferredAudio", JSONArray(preferredAudio))
+        if (!preferProvider.isNullOrEmpty()) body.put("preferProvider", preferProvider)
+        if (!preferQuality.isNullOrEmpty()) body.put("preferQuality", preferQuality)
+        if (!preferAudioLanguage.isNullOrEmpty()) body.put("preferAudioLanguage", preferAudioLanguage)
         val text = execute("POST", buildUrl("/api/play"), body)
         val json = JSONObject(text)
         val release = json.optJSONObject("release") ?: JSONObject()
@@ -296,6 +351,7 @@ class ApiClient(
             releaseId = json.optString("releaseId"),
             release = PlayRelease(
                 id = release.optString("id"),
+                provider = release.optString("provider"),
                 quality = release.optString("quality"),
                 sizeBytes = release.optLong("sizeBytes", 0L),
                 seeders = release.optInt("seeders", 0),

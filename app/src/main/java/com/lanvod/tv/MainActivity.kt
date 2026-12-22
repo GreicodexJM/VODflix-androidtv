@@ -50,13 +50,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun nextEpisode(detail: TitleDetail, episode: EpisodeItem): EpisodeItem? {
+    val all = detail.seasons.sortedBy { it.seasonNumber }.flatMap { season ->
+        season.episodes.sortedBy { it.episodeNumber }
+    }
+    val index = all.indexOfFirst { it.id == episode.id }
+    if (index < 0 || index >= all.lastIndex) return null
+    return all[index + 1]
+}
+
 @Composable
 fun LanVodApp() {
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
     var settings by remember { mutableStateOf(store.load()) }
-    val api = remember(settings.serverUrl, settings.username, settings.password) {
-        ApiClient(settings.serverUrl, settings.username, settings.password)
+    var selectedProfile by remember { mutableStateOf<ProfileSummary?>(null) }
+    var profilePin by remember { mutableStateOf("") }
+    val api = remember(settings.serverUrl, settings.username, settings.password, selectedProfile?.username, profilePin) {
+        ApiClient(
+            settings.serverUrl,
+            settings.username,
+            settings.password,
+            selectedProfile?.username ?: "",
+            profilePin,
+        )
     }
     val browseState = remember { BrowseUiState() }
     val stack = remember { mutableStateListOf<AppScreen>(AppScreen.Browse) }
@@ -66,7 +83,7 @@ fun LanVodApp() {
     var playError by remember { mutableStateOf<String?>(null) }
     val connectionError = stringResource(R.string.connection_error)
 
-    LaunchedEffect(api.baseUrl, settings.username) {
+    LaunchedEffect(api.baseUrl, settings.username, selectedProfile?.username) {
         browseState.reset()
     }
 
@@ -74,7 +91,12 @@ fun LanVodApp() {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
-    fun launchPlay(detail: TitleDetail, episode: EpisodeItem?, releaseId: String?) {
+    fun launchPlay(
+        detail: TitleDetail,
+        episode: EpisodeItem?,
+        releaseId: String?,
+        prefer: PlayRelease? = null,
+    ) {
         if (playing) return
         playing = true
         playError = null
@@ -82,7 +104,16 @@ fun LanVodApp() {
             try {
                 val preferred = SettingsStore.preferredAudioList(settings.preferredAudio)
                 val play = withContext(Dispatchers.IO) {
-                    api.play(detail.id, releaseId, episode?.id, preferred, "android")
+                    api.play(
+                        titleId = detail.id,
+                        releaseId = releaseId,
+                        episodeId = episode?.id,
+                        preferredAudio = preferred,
+                        client = "android",
+                        preferProvider = prefer?.provider,
+                        preferQuality = prefer?.quality,
+                        preferAudioLanguage = prefer?.audio?.language,
+                    )
                 }
                 if (stack.lastOrNull() is AppScreen.Releases) stack.removeAt(stack.lastIndex)
                 stack.add(AppScreen.Playback(play, detail, episode))
@@ -94,17 +125,90 @@ fun LanVodApp() {
         }
     }
 
+    fun playContinue(item: CatalogItem) {
+        if (playing) return
+        playing = true
+        playError = null
+        scope.launch {
+            try {
+                val detail = withContext(Dispatchers.IO) { api.getTitle(item.id) }
+                val ep = item.episode?.let { target ->
+                    detail.seasons.flatMap { it.episodes }.firstOrNull { it.id == target.id }
+                }
+                val preferred = SettingsStore.preferredAudioList(settings.preferredAudio)
+                val play = withContext(Dispatchers.IO) {
+                    api.play(detail.id, null, ep?.id, preferred, "android")
+                }
+                stack.add(AppScreen.Playback(play, detail, ep))
+            } catch (t: Throwable) {
+                playError = errorText(t, connectionError)
+                stack.add(AppScreen.Detail(item.id))
+            } finally {
+                playing = false
+            }
+        }
+    }
+
+    fun playNextEpisode(detail: TitleDetail, next: EpisodeItem, previous: PlayResponse) {
+        if (playing) return
+        playing = true
+        playError = null
+        scope.launch {
+            try {
+                val preferred = SettingsStore.preferredAudioList(settings.preferredAudio)
+                val play = withContext(Dispatchers.IO) {
+                    api.play(
+                        titleId = detail.id,
+                        releaseId = null,
+                        episodeId = next.id,
+                        preferredAudio = preferred,
+                        client = "android",
+                        preferProvider = previous.release.provider,
+                        preferQuality = previous.release.quality,
+                        preferAudioLanguage = previous.release.audio.language,
+                    )
+                }
+                stack.add(AppScreen.Playback(play, detail, next))
+            } catch (t: Throwable) {
+                playError = errorText(t, connectionError)
+                stack.add(AppScreen.Episode(detail, next))
+            } finally {
+                playing = false
+            }
+        }
+    }
+
     BackHandler(enabled = stack.size > 1 && current !is AppScreen.Playback) {
         pop()
     }
 
     Box(Modifier.fillMaxSize().background(AppBg)) {
-        when (current) {
+        if (selectedProfile == null) {
+            ProfilePickerScreen(
+                api = api,
+                onSelected = { profile, pin ->
+                    selectedProfile = profile
+                    profilePin = pin
+                    stack.clear()
+                    stack.add(AppScreen.Browse)
+                    browseState.reset()
+                },
+            )
+        } else when (current) {
             AppScreen.Browse -> BrowseScreen(
                 api = api,
                 state = browseState,
+                profileName = selectedProfile?.username ?: "",
                 onOpenTitle = { item -> stack.add(AppScreen.Detail(item.id)) },
+                onPlayContinue = { item -> playContinue(item) },
                 onSettings = { stack.add(AppScreen.Settings) },
+                onProfiles = {
+                    selectedProfile = null
+                    profilePin = ""
+                    stack.clear()
+                    stack.add(AppScreen.Browse)
+                    browseState.reset()
+                },
             )
 
             is AppScreen.Detail -> DetailScreen(
@@ -150,6 +254,15 @@ fun LanVodApp() {
                         stack.removeAt(stack.lastIndex)
                     }
                 },
+                onEnded = {
+                    val next = current.episode?.let { nextEpisode(current.detail, it) }
+                    if (stack.lastOrNull() is AppScreen.Playback) {
+                        stack.removeAt(stack.lastIndex)
+                    }
+                    if (next != null) {
+                        playNextEpisode(current.detail, next, current.play)
+                    }
+                },
             )
 
             AppScreen.Settings -> SettingsScreen(
@@ -163,7 +276,7 @@ fun LanVodApp() {
             )
         }
 
-        if (playing) {
+        if (playing && selectedProfile != null) {
             Box(
                 modifier = Modifier.fillMaxSize().background(Color(0xCC0B1018)),
                 contentAlignment = Alignment.Center,
