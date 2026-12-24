@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">VODflix</string>
-    <string name="browse_title">VODflix</string>
+    <string name="app_name">DalePlay</string>
+    <string name="browse_title">DalePlay</string>
     <string name="browse_subtitle">Cine y series desde tu servidor</string>
     <string name="search_hint">Buscar película o serie…</string>
     <string name="search_action">Buscar</string>
@@ -22,7 +22,7 @@
     <string name="server_url_hint">http://192.168.1.10:8787</string>
     <string name="username_label">Usuario</string>
     <string name="password_label">Contraseña</string>
-    <string name="auth_hint">VODflix pide usuario y contraseña. Escribe aquí los datos de tu cuenta.</string>
+    <string name="auth_hint">DalePlay usa tu cuenta de WhatsApp. Aquí puedes ajustar el servidor, audio y datos de conexión.</string>
     <string name="save">Guardar</string>
     <string name="saved">Ajustes guardados.</string>
     <string name="settings_title">Ajustes</string>

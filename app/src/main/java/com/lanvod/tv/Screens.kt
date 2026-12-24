@@ -450,8 +450,8 @@ fun ProfilePickerScreen(
             modifier = Modifier.fillMaxSize().padding(top = 80.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("VOD", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
-            Text("flix", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
+            Text("Dale", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Play", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
             Spacer(Modifier.height(8.dp))
             Text("¿Quién está viendo?", color = AppText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(30.dp))
@@ -567,8 +567,8 @@ fun QrLoginScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("VOD", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
-            Text("flix", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
+            Text("Dale", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Play", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
             Spacer(Modifier.height(4.dp))
             Text("Vincular TV", color = AppText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
@@ -628,8 +628,8 @@ fun AccountProfilePickerScreen(
             modifier = Modifier.fillMaxSize().padding(top = 70.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("VOD", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
-            Text("flix", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
+            Text("Dale", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Play", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
             Spacer(Modifier.height(6.dp))
             Text("¿Quién está viendo?", color = AppText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             if (accountName.isNotBlank()) {
@@ -909,8 +909,8 @@ private fun TopBar(state: BrowseUiState, profileName: String, onSettings: () -> 
             .padding(horizontal = 28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("VOD", color = AppText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        Text("flix", color = AppAmber, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Dale", color = AppText, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Play", color = AppAmber, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.width(24.dp))
         NavTab("Inicio", state.mode == "home") { state.switchMode("home") }
         NavTab("Películas", state.mode == "movies") { state.switchMode("movies") }
