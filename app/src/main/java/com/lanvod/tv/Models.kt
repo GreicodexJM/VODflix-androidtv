@@ -55,6 +55,10 @@ val APP_COLLECTIONS = listOf(
     CollectionDef("prime", "Prime Video"),
     CollectionDef("paramount", "Paramount+"),
     CollectionDef("appletv", "Apple TV+"),
+    CollectionDef("anime", "Anime"),
+    CollectionDef("kdrama", "Dramas coreanos"),
+    CollectionDef("jdrama", "Dramas japoneses"),
+    CollectionDef("cdrama", "Dramas chinos"),
     CollectionDef("kids", "Niños"),
     CollectionDef("adult", "Adultos (+18)"),
 )
