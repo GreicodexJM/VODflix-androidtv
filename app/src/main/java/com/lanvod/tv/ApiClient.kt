@@ -234,11 +234,16 @@ class ApiClient(
     fun getAccountMe(): AccountMe {
         val json = getJson("/api/account/me")
         val account = json.optJSONObject("account") ?: JSONObject()
+        val profiles = parseProfiles(json.optJSONArray("profiles"))
+        val name = account.optString("name")
+        if (name.isEmpty() && profiles.isEmpty()) {
+            throw ApiException(401, "NO_AUTENTICADO", "La sesión de la cuenta venció. Vuelve a vincular la TV.")
+        }
         return AccountMe(
-            name = account.optString("name"),
+            name = name,
             daysLeft = if (account.has("daysLeft") && !account.isNull("daysLeft")) account.optInt("daysLeft") else null,
             expired = account.optBoolean("expired", false),
-            profiles = parseProfiles(json.optJSONArray("profiles")),
+            profiles = profiles,
         )
     }
 
