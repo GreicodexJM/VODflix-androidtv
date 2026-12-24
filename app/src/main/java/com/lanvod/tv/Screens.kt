@@ -2,6 +2,8 @@
 
 package com.lanvod.tv
 
+import android.os.Build
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -508,6 +510,152 @@ fun ProfilePickerScreen(
                     }
                 },
             )
+        }
+    }
+}
+
+@Composable
+fun QrLoginScreen(
+    api: ApiClient,
+    onApproved: (QrStatus) -> Unit,
+    onSettings: () -> Unit,
+) {
+    var qr by remember { mutableStateOf<QrStart?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
+    val connectionError = stringResource(R.string.connection_error)
+    val deviceName = remember { "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifEmpty { "Android TV" } }
+
+    LaunchedEffect(api.baseUrl, reloadKey) {
+        qr = null
+        error = null
+        try {
+            qr = withContext(Dispatchers.IO) { api.startQr("android", deviceName) }
+        } catch (t: Throwable) {
+            error = errorText(t, connectionError)
+        }
+    }
+
+    LaunchedEffect(qr) {
+        val current = qr ?: return@LaunchedEffect
+        while (true) {
+            delay(1800)
+            try {
+                val status = withContext(Dispatchers.IO) { api.qrStatus(current.token, current.nonce) }
+                when (status.status) {
+                    "approved" -> {
+                        if (!status.sessionToken.isNullOrEmpty()) {
+                            onApproved(status)
+                        }
+                        return@LaunchedEffect
+                    }
+                    "expired" -> {
+                        reloadKey += 1
+                        return@LaunchedEffect
+                    }
+                }
+            } catch (_: Throwable) {
+                // Se reintenta en el siguiente ciclo.
+            }
+        }
+    }
+
+    val image = rememberServerImage(qr?.imageUrl, api)
+    Box(Modifier.fillMaxSize().background(AppBg)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text("VOD", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text("flix", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
+            Spacer(Modifier.height(4.dp))
+            Text("Vincular TV", color = AppText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Text("Escanea este código con tu celular", color = AppMuted, fontSize = 17.sp)
+            Spacer(Modifier.height(18.dp))
+            Box(
+                modifier = Modifier
+                    .size(300.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    image != null -> Image(
+                        bitmap = image,
+                        contentDescription = "Código QR para vincular la TV",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    error != null -> Text(error ?: "Error", color = AppDanger, fontSize = 13.sp, modifier = Modifier.padding(12.dp))
+                    else -> LoadingRing()
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Abre daleplay.web.ve en el celular, inicia sesión con WhatsApp y cédula, y confirma la vinculación.",
+                color = AppMuted,
+                fontSize = 14.sp,
+                modifier = Modifier.width(520.dp),
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FocusPill("Reintentar", onClick = { reloadKey += 1 })
+                FocusPill("Ajustes", onClick = onSettings)
+            }
+        }
+    }
+}
+
+@Composable
+fun AccountProfilePickerScreen(
+    accountName: String,
+    profiles: List<ProfileSummary>,
+    onSelected: (ProfileSummary) -> Unit,
+    onChangeAccount: () -> Unit,
+) {
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(profiles) {
+        if (profiles.isNotEmpty()) {
+            delay(200)
+            runCatching { firstFocus.requestFocus() }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(AppBg)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(top = 70.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("VOD", color = AppText, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+            Text("flix", color = AppAmber, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.offset(y = (-16).dp))
+            Spacer(Modifier.height(6.dp))
+            Text("¿Quién está viendo?", color = AppText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            if (accountName.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text("Cuenta: $accountName", color = AppMuted, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(26.dp))
+            if (profiles.isEmpty()) {
+                Text("Esta cuenta no tiene perfiles.", color = AppMuted, fontSize = 18.sp)
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 120.dp),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    itemsIndexed(profiles, key = { _, p -> p.id }) { index, profile ->
+                        ProfileAvatarCard(
+                            profile = profile,
+                            onClick = { onSelected(profile) },
+                            modifier = if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(40.dp))
+            FocusPill("Usar otra cuenta", onClick = onChangeAccount)
         }
     }
 }

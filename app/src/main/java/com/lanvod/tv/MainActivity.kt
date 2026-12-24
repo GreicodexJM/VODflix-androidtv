@@ -64,15 +64,25 @@ fun LanVodApp() {
     val context = LocalContext.current
     val store = remember { SettingsStore(context) }
     var settings by remember { mutableStateOf(store.load()) }
+    var accountToken by remember { mutableStateOf(store.loadAccountToken()) }
+    var accountName by remember { mutableStateOf("") }
+    var accountProfiles by remember { mutableStateOf<List<ProfileSummary>>(emptyList()) }
+    var accountLoading by remember { mutableStateOf(false) }
+    var accountError by remember { mutableStateOf<Throwable?>(null) }
+    var accountReload by remember { mutableStateOf(0) }
+    var showPreLoginSettings by remember { mutableStateOf(false) }
     var selectedProfile by remember { mutableStateOf<ProfileSummary?>(null) }
-    var profilePin by remember { mutableStateOf("") }
-    val api = remember(settings.serverUrl, settings.username, settings.password, selectedProfile?.username, profilePin) {
+    val accountApi = remember(settings.serverUrl, settings.username, settings.password, accountToken) {
+        ApiClient(settings.serverUrl, settings.username, settings.password, "", "", accountToken)
+    }
+    val api = remember(settings.serverUrl, settings.username, settings.password, selectedProfile?.username, accountToken) {
         ApiClient(
             settings.serverUrl,
             settings.username,
             settings.password,
             selectedProfile?.username ?: "",
-            profilePin,
+            "",
+            accountToken,
         )
     }
     val browseState = remember { BrowseUiState() }
@@ -85,6 +95,32 @@ fun LanVodApp() {
 
     LaunchedEffect(api.baseUrl, settings.username, selectedProfile?.username) {
         browseState.reset()
+    }
+
+    LaunchedEffect(accountToken, accountReload, settings.serverUrl) {
+        if (accountToken.isBlank()) {
+            accountLoading = false
+            accountError = null
+            return@LaunchedEffect
+        }
+        accountLoading = true
+        accountError = null
+        try {
+            val me = withContext(Dispatchers.IO) { accountApi.getAccountMe() }
+            accountName = me.name
+            accountProfiles = me.profiles
+        } catch (t: Throwable) {
+            if (t is ApiException && t.statusCode == 401) {
+                store.clearAccountSession()
+                accountToken = ""
+                selectedProfile = null
+                accountProfiles = emptyList()
+            } else {
+                accountError = t
+            }
+        } finally {
+            accountLoading = false
+        }
     }
 
     fun pop() {
@@ -183,15 +219,61 @@ fun LanVodApp() {
     }
 
     Box(Modifier.fillMaxSize().background(AppBg)) {
-        if (selectedProfile == null) {
-            ProfilePickerScreen(
-                api = api,
-                onSelected = { profile, pin ->
+        if (accountToken.isBlank()) {
+            if (showPreLoginSettings) {
+                SettingsScreen(
+                    initial = settings,
+                    onBack = { showPreLoginSettings = false },
+                    onSave = { url, audio, username, password ->
+                        val previousUrl = settings.serverUrl
+                        settings = store.save(url, audio, username, password)
+                        if (settings.serverUrl != previousUrl) store.clearAccountSession()
+                        accountToken = store.loadAccountToken()
+                        showPreLoginSettings = false
+                    },
+                )
+            } else {
+                QrLoginScreen(
+                    api = accountApi,
+                    onApproved = { status ->
+                        val token = status.sessionToken ?: return@QrLoginScreen
+                        store.saveAccountToken(token)
+                        accountToken = token
+                        accountName = status.accountName
+                        accountProfiles = status.profiles
+                        selectedProfile = null
+                        accountError = null
+                        stack.clear()
+                        stack.add(AppScreen.Browse)
+                        browseState.reset()
+                    },
+                    onSettings = { showPreLoginSettings = true },
+                )
+            }
+        } else if (accountLoading) {
+            LoadingPane(stringResource(R.string.loading_catalog))
+        } else if (accountError != null) {
+            ErrorPane(errorText(accountError, connectionError), onRetry = { accountReload += 1 })
+        } else if (selectedProfile == null) {
+            AccountProfilePickerScreen(
+                accountName = accountName,
+                profiles = accountProfiles,
+                onSelected = { profile ->
+                    store.saveSelectedProfile(profile.username)
                     selectedProfile = profile
-                    profilePin = pin
                     stack.clear()
                     stack.add(AppScreen.Browse)
                     browseState.reset()
+                },
+                onChangeAccount = {
+                    store.clearAccountSession()
+                    accountToken = ""
+                    accountName = ""
+                    accountProfiles = emptyList()
+                    accountError = null
+                    selectedProfile = null
+                    stack.clear()
+                    stack.add(AppScreen.Browse)
                 },
             )
         } else when (current) {
@@ -204,7 +286,6 @@ fun LanVodApp() {
                 onSettings = { stack.add(AppScreen.Settings) },
                 onProfiles = {
                     selectedProfile = null
-                    profilePin = ""
                     stack.clear()
                     stack.add(AppScreen.Browse)
                     browseState.reset()
@@ -269,7 +350,13 @@ fun LanVodApp() {
                 initial = settings,
                 onBack = { pop() },
                 onSave = { url, audio, username, password ->
+                    val previousUrl = settings.serverUrl
                     settings = store.save(url, audio, username, password)
+                    if (settings.serverUrl != previousUrl) {
+                        store.clearAccountSession()
+                        accountToken = ""
+                        selectedProfile = null
+                    }
                     browseState.reset()
                     pop()
                 },

@@ -25,6 +25,27 @@ data class ProfileSummary(
     val hasPin: Boolean,
 )
 
+data class QrStart(
+    val token: String,
+    val nonce: String,
+    val expiresAt: String,
+    val imageUrl: String,
+)
+
+data class QrStatus(
+    val status: String,
+    val sessionToken: String?,
+    val accountName: String,
+    val profiles: List<ProfileSummary>,
+)
+
+data class AccountMe(
+    val name: String,
+    val daysLeft: Int?,
+    val expired: Boolean,
+    val profiles: List<ProfileSummary>,
+)
+
 data class CollectionDef(val key: String, val name: String)
 
 val APP_COLLECTIONS = listOf(

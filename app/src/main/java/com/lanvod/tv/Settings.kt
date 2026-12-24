@@ -19,6 +19,22 @@ class SettingsStore(context: Context) {
         password = prefs.getString("password", "") ?: "",
     )
 
+    fun loadAccountToken(): String = prefs.getString("account_token", "") ?: ""
+
+    fun saveAccountToken(token: String) {
+        prefs.edit().putString("account_token", token.trim()).apply()
+    }
+
+    fun clearAccountSession() {
+        prefs.edit().remove("account_token").remove("selected_profile").apply()
+    }
+
+    fun loadSelectedProfile(): String = prefs.getString("selected_profile", "") ?: ""
+
+    fun saveSelectedProfile(profile: String) {
+        prefs.edit().putString("selected_profile", profile.trim()).apply()
+    }
+
     fun save(serverUrl: String, preferredAudio: String, username: String, password: String): UiSettings {
         var normalized = serverUrl.trim().ifEmpty { ApiClient.DEFAULT_SERVER }
         if (!normalized.startsWith("http://") && !normalized.startsWith("https://")) {

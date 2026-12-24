@@ -35,6 +35,7 @@ class ApiClient(
     private val password: String = "",
     private val profile: String = "",
     private val profilePin: String = "",
+    private val accountToken: String = "",
 ) {
     val baseUrl: String = normalizeBaseUrl(rawBaseUrl)
 
@@ -91,7 +92,11 @@ class ApiClient(
             instanceFollowRedirects = true
             useCaches = false
             setRequestProperty("Accept", "application/json")
-            basicAuthHeader()?.let { setRequestProperty("Authorization", it) }
+            if (accountToken.isNotEmpty()) {
+                setRequestProperty("Authorization", "Bearer $accountToken")
+            } else {
+                basicAuthHeader()?.let { setRequestProperty("Authorization", it) }
+            }
             if (profile.isNotEmpty()) setRequestProperty("X-Vodflix-Profile", profile)
             if (profilePin.isNotEmpty()) setRequestProperty("X-Vodflix-Pin", profilePin)
         }
@@ -179,9 +184,8 @@ class ApiClient(
         return items
     }
 
-    fun getProfiles(): List<ProfileSummary> {
-        val json = JSONObject(execute("GET", buildUrl("/api/auth/profiles")))
-        val array = json.optJSONArray("profiles") ?: return emptyList()
+    private fun parseProfiles(array: JSONArray?): List<ProfileSummary> {
+        if (array == null) return emptyList()
         val result = mutableListOf<ProfileSummary>()
         for (index in 0 until array.length()) {
             val item = array.optJSONObject(index) ?: continue
@@ -196,6 +200,46 @@ class ApiClient(
             )
         }
         return result
+    }
+
+    fun getProfiles(): List<ProfileSummary> {
+        val json = JSONObject(execute("GET", buildUrl("/api/auth/profiles")))
+        return parseProfiles(json.optJSONArray("profiles"))
+    }
+
+    fun startQr(platform: String, deviceName: String): QrStart {
+        val body = JSONObject()
+        body.put("platform", platform)
+        body.put("deviceName", deviceName)
+        val json = JSONObject(execute("POST", buildUrl("/api/auth/qr/start"), body))
+        return QrStart(
+            token = json.optString("token"),
+            nonce = json.optString("nonce"),
+            expiresAt = json.optString("expiresAt"),
+            imageUrl = json.optString("imageUrl"),
+        )
+    }
+
+    fun qrStatus(token: String, nonce: String): QrStatus {
+        val json = getJson("/api/auth/qr/status", listOf("token" to token, "nonce" to nonce))
+        val account = json.optJSONObject("account")
+        return QrStatus(
+            status = json.optString("status"),
+            sessionToken = json.nullableString("sessionToken"),
+            accountName = account?.optString("name") ?: "",
+            profiles = parseProfiles(json.optJSONArray("profiles")),
+        )
+    }
+
+    fun getAccountMe(): AccountMe {
+        val json = getJson("/api/account/me")
+        val account = json.optJSONObject("account") ?: JSONObject()
+        return AccountMe(
+            name = account.optString("name"),
+            daysLeft = if (account.has("daysLeft") && !account.isNull("daysLeft")) account.optInt("daysLeft") else null,
+            expired = account.optBoolean("expired", false),
+            profiles = parseProfiles(json.optJSONArray("profiles")),
+        )
     }
 
     fun verifyPin(username: String, pin: String): Boolean {
