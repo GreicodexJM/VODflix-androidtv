@@ -59,6 +59,9 @@ val APP_COLLECTIONS = listOf(
     CollectionDef("kdrama", "Dramas coreanos"),
     CollectionDef("jdrama", "Dramas japoneses"),
     CollectionDef("cdrama", "Dramas chinos"),
+    CollectionDef("documentales", "Documentales"),
+    CollectionDef("cine_latino", "Cine latino"),
+    CollectionDef("top_rated", "Mejor valoradas"),
     CollectionDef("kids", "Niños"),
     CollectionDef("adult", "Adultos (+18)"),
 )
