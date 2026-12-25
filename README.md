@@ -1,6 +1,6 @@
 # Android TV — DalePlay
 
-> Documentación actualizada de producto, paridad entre clientes y releases en `/home/javier/docs/` (`FEATURES.md`, `TESTING.md`, `RELEASE_CHECKLIST.md`, `API_CONTRACT.md`). Este README conserva notas técnicas históricas (la app antes se llamaba VODflix).
+> Documentación actualizada de producto, paridad entre clientes y releases en `/home/javier/Documents/Projects/DalePlay/docs/` (`FEATURES.md`, `TESTING.md`, `RELEASE_CHECKLIST.md`, `API_CONTRACT.md`). Este README conserva notas técnicas históricas (la app antes se llamaba VODflix).
 
 App nativa para Android TV (MiBOX) con Kotlin, Jetpack Compose for TV (`androidx.tv:tv-material`) y Media3/ExoPlayer. Consume solo el servidor LAN; no usa anuncios, analíticas, cuentas ni SDKs de terceros.
 
@@ -35,7 +35,7 @@ Dependencias declaradas en `app/build.gradle.kts`, todas desde Google Maven / Ma
 Requisitos: JDK 17+ (probado con JDK 21), Android SDK con `platforms;android-36` y `build-tools;36.0.0` (o 35; Gradle los descarga si faltan). `local.properties` ya apunta a `/home/javier/Android/Sdk` en este equipo; en otro PC ajústalo o exporta `ANDROID_HOME`.
 
 ```bash
-cd /home/javier/android-tv
+cd /home/javier/Documents/Projects/DalePlay/android-tv
 ./gradlew assembleDebug
 cp app/build/outputs/apk/debug/app-debug.apk dist/vodflix-tv-debug.apk
 ```
@@ -50,7 +50,7 @@ Resultado: `dist/vodflix-tv-debug.apk` (~13 MB, firmado con la clave de depuraci
 ```bash
 adb connect <IP-del-MiBOX>:5555
 adb devices
-adb install -r /home/javier/android-tv/dist/vodflix-tv-debug.apk
+adb install -r /home/javier/Documents/Projects/DalePlay/android-tv/dist/vodflix-tv-debug.apk
 ```
 
 3. Abrir **VODflix** en la fila de apps de Android TV.
