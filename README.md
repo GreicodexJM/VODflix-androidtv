@@ -1,4 +1,6 @@
-# Android TV — VODflix
+# Android TV — DalePlay
+
+> Documentación actualizada de producto, paridad entre clientes y releases en `/home/javier/docs/` (`FEATURES.md`, `TESTING.md`, `RELEASE_CHECKLIST.md`, `API_CONTRACT.md`). Este README conserva notas técnicas históricas (la app antes se llamaba VODflix).
 
 App nativa para Android TV (MiBOX) con Kotlin, Jetpack Compose for TV (`androidx.tv:tv-material`) y Media3/ExoPlayer. Consume solo el servidor LAN; no usa anuncios, analíticas, cuentas ni SDKs de terceros.
 
