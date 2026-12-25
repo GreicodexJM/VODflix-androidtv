@@ -90,6 +90,15 @@ fun PlaybackScreen(
     val ended = remember { booleanArrayOf(false) }
     val scope = rememberCoroutineScope()
 
+    LaunchedEffect(play.playId) {
+        while (true) {
+            delay(20_000)
+            withContext(Dispatchers.IO) {
+                runCatching { api.heartbeatPlay(play.playId) }
+            }
+        }
+    }
+
     LaunchedEffect(featurePlayer) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {

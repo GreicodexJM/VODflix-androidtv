@@ -437,6 +437,10 @@ class ApiClient(
         }
     }
 
+    fun heartbeatPlay(playId: String) {
+        execute("POST", buildUrl("/api/play/${enc(playId)}/heartbeat"), JSONObject())
+    }
+
     fun getResume(titleId: String, episodeId: String?): ResumeResponse {
         val params = mutableListOf("titleId" to titleId)
         if (!episodeId.isNullOrEmpty()) params.add("episodeId" to episodeId)
