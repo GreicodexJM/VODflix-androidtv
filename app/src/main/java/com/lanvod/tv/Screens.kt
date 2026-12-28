@@ -595,7 +595,7 @@ fun QrLoginScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                text = "Abre daleplay.web.ve en el celular, inicia sesión con WhatsApp y cédula, y confirma la vinculación.",
+                text = "Abre daleplay-ve.netlify.app en el celular, inicia sesión con WhatsApp y cédula, y confirma la vinculación.",
                 color = AppMuted,
                 fontSize = 14.sp,
                 modifier = Modifier.width(520.dp),
